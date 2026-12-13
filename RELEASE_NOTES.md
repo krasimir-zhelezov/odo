@@ -1,3 +1,20 @@
+# Odo 1.0.1 (Android)
+
+A fix for Android only. The iPhone app stays at 1.0.0.
+
+## Fixed
+
+- Odo closed immediately after opening on Android. This affected every Android phone running 1.0.0.
+
+## Download
+
+| Platform | File | How to install |
+| --- | --- | --- |
+| Android | `Odo-1.0.1.apk` | Open it on your phone. If 1.0.0 is installed, it updates in place and keeps your data |
+| iPhone | No change | Keep using `Odo-1.0.0.ipa` from the 1.0.0 release |
+
+---
+
 # Odo 1.0.0
 
 The first release of Odo, a private car tracker for Android and iPhone. Everything you enter stays on your device: no account, no server, no tracking.
