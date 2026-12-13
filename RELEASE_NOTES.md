@@ -31,7 +31,7 @@ Odo collects no data. It only goes online when you ask it to: a vignette or offi
 
 - To record journeys with the screen off, allow location "Always" / "Allow all the time".
 - Spotify needs your own free Spotify developer app (redirect URI `odo://spotify-auth`); see the README.
-- The Android build is signed with a development key, so a future version with a different key may need you to uninstall this one first. Export a backup before uninstalling.
+- The Android app is signed with Odo's own release key. Future updates will be signed with the same key, so they install over this version.
 
 ---
 
