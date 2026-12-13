@@ -1,0 +1,38 @@
+Odo — Proprietary Source-Available License
+
+Copyright (c) 2026 Krasimir Zhelezov. All rights reserved.
+
+The source code in this repository is made publicly visible for one purpose
+only: so that anyone can inspect it and verify that the Odo app is safe, does
+not contain malware and does not collect personal data.
+
+1. Permitted use
+   You may view and read the source code, and build it on your own devices
+   solely to verify that it matches the published app and behaves as described.
+
+2. Not permitted
+   Except as stated in section 1, you may not, in whole or in part:
+   - copy, reproduce or mirror the code outside of this repository;
+   - modify it or create derivative works based on it;
+   - distribute, publish, sublicense, sell or rent it, or any build of it;
+   - use it, or any part of it, in another product, service or project,
+     whether commercial or non-commercial.
+
+3. No license by implication
+   Publishing this code does not grant any license or right other than those
+   expressly stated above. The name "Odo" and the app icon are not licensed for
+   any use.
+
+4. Platform terms
+   Where this repository is hosted on GitHub, GitHub's Terms of Service allow
+   other users to view and fork it on GitHub. A fork does not grant any of the
+   rights excluded in section 2.
+
+5. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT
+   OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+For any other use, contact the author for written permission.
