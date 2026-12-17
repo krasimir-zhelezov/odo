@@ -83,6 +83,38 @@ export function demoData(base: Data): Data {
     ],
   };
 
+  // Repeated city drives so the heat map has busy and quiet roads: a daily commute, plus a few trips to the gym.
+  const drive = (way: [number, number][], t0: number, id: string, name?: string): Journey => {
+    const pts: TrackPoint[] = [];
+    let tt = t0;
+    const jitter = () => (Math.random() - 0.5) * 0.00008; // ~±4 m of GPS drift
+    for (let w = 1; w < way.length; w++) {
+      const [la0, ln0] = way[w - 1];
+      const [la1, ln1] = way[w];
+      const distKm = Math.hypot((la1 - la0) * 111, (ln1 - ln0) * 111 * Math.cos((la0 * Math.PI) / 180));
+      const steps = Math.max(1, Math.round(distKm / 0.08));
+      for (let s = 0; s < steps; s++) {
+        const k = s / steps;
+        const speed = 30 + Math.random() * 25;
+        tt += ((distKm / steps) / speed) * 3600_000;
+        pts.push({ lat: la0 + (la1 - la0) * k + jitter(), lng: ln0 + (ln1 - ln0) * k + jitter(), t: tt, speed: Math.round(speed) });
+      }
+    }
+    return { id, carId, name, startedAt: t0, endedAt: tt, points: pts, ...journeyStats(pts, t0, tt) };
+  };
+  const home: [number, number] = [42.6977, 23.3219];
+  const commute: [number, number][] = [home, [42.6935, 23.3215], [42.6905, 23.3302], [42.6862, 23.3365], [42.6802, 23.3412], [42.6745, 23.3505], [42.6712, 23.3598]];
+  const gym: [number, number][] = [...commute.slice(0, 4), [42.6878, 23.3455], [42.6901, 23.3552], [42.6935, 23.3611]];
+  const city: Journey[] = [];
+  for (let d = 1; d <= 9; d++) {
+    const morning = new Date(now - d * day);
+    morning.setHours(7, 40 + ((d * 7) % 25), 0, 0);
+    const t0 = morning.getTime();
+    city.push(drive(commute, t0, `${carId}-c${d}a`, tr('Commute')));
+    if (d % 3) city.push(drive([...commute].reverse(), t0 + 9 * 3600_000, `${carId}-c${d}b`, tr('Commute')));
+    if (d % 3 === 0) city.push(drive(gym, t0 + 10 * 3600_000, `${carId}-g${d}`, tr('Gym')));
+  }
+
   const reminders: Reminder[] = [
     { id: `${carId}-r1`, carId, kind: 'inspection', validFrom: iso(now - 345 * day), expiresAt: iso(now + 19 * day), price: 55, provider: 'ГТП Люлин' },
     { id: `${carId}-r2`, carId, kind: 'insurance', validFrom: iso(now - 120 * day), expiresAt: iso(now + 244 * day), price: 312, provider: 'ДЗИ', number: 'BG/06/125000123456' },
@@ -96,7 +128,7 @@ export function demoData(base: Data): Data {
     fuel: [...base.fuel, ...fuel],
     mileage: [...base.mileage, ...mileage],
     parts: [...base.parts, ...parts],
-    journeys: [...base.journeys, journey],
+    journeys: [...base.journeys, ...city, journey].sort((a, b) => b.startedAt - a.startedAt),
     settings: { ...base.settings, activeCarId: carId },
   };
 }

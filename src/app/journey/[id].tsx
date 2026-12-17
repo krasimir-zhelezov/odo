@@ -65,6 +65,7 @@ export default function JourneyDetail() {
         />
         <T v="subhead" color={t.text2} style={{ marginTop: 2 }}>
           {car?.name} · {fmtTime(j.startedAt)} – {fmtTime(j.endedAt)}
+          {j.pausedMs ? ` · ${tr('paused {time}', { time: fmtDuration(j.pausedMs) })}` : ''}
         </T>
       </View>
 

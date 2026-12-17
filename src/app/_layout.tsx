@@ -9,6 +9,7 @@ import { resolveLang, setLang } from '@/lib/i18n';
 import { StoreProvider, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { restoreActive } from '@/lib/tracker';
+import { checkOnLaunch, promptUpdate } from '@/lib/updates';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -27,6 +28,22 @@ function Root() {
   useEffect(() => {
     restoreActive();
   }, []);
+
+  const updateCheck = ready && data.settings.updateCheck !== false;
+  useEffect(() => {
+    if (!updateCheck) return;
+    let live = true;
+    // Give the first screen a moment before any alert.
+    const id = setTimeout(() => {
+      checkOnLaunch().then((u) => {
+        if (u && live) promptUpdate(u, true);
+      });
+    }, 2500);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+  }, [updateCheck]);
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -55,7 +72,8 @@ function Root() {
         <Stack.Screen name="fuel" options={sheet} />
         <Stack.Screen name="reminder" options={sheet} />
         <Stack.Screen name="check" options={{ presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'card' }} />
-        <Stack.Screen name="journey/[id]" />
+        <Stack.Screen name="journey/[id]" options={sheet} />
+        <Stack.Screen name="heatmap" options={sheet} />
         <Stack.Screen name="spotify-auth" />
       </Stack>
     </>

@@ -9,7 +9,7 @@ import type { Car, Reminder } from '@/lib/types';
 import { Row, Section, T } from './ui';
 import { t as tr } from '@/lib/i18n';
 
-/** Garage "Documents" section: inspection, civil liability, vignette + any other reminders. */
+/** Garage "Documents" section: inspection, civil liability, vignette, fire extinguisher + any other reminders. */
 export function Documents({ car }: { car: Car }) {
   const t = useTheme();
   const { reminders } = useCarData(car.id);

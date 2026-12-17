@@ -76,18 +76,14 @@ export default function ReminderForm() {
       checkedAt: existing?.checkedAt,
       notificationIds: existing?.notificationIds,
     };
-    try {
-      if (notifyOn) r.notificationIds = await scheduleReminder(r, car);
-      else {
-        await cancelReminder(r);
-        r.notificationIds = [];
-      }
-    } catch {
-      // Notifications are optional; keep the reminder anyway.
-    }
+    // Save and close straight away; notifications are scheduled in the background
+    // (slow on some Android phones) and their ids stored when ready.
     upsert('reminders', r);
-    setSaving(false);
     close();
+    const previous = r.notificationIds;
+    (notifyOn ? scheduleReminder(r, car) : cancelReminder(r).then(() => []))
+      .catch(() => previous ?? []) // notifications are optional; keep the reminder anyway
+      .then((notificationIds) => upsert('reminders', { ...r, notificationIds }));
   };
 
   const runVignetteCheck = async () => {
@@ -178,7 +174,7 @@ export default function ReminderForm() {
       ) : null}
 
       <Section header={tr('Validity')}>
-        {kind === 'custom' ? <Field label={tr('Title')} value={title} onChangeText={setTitle} placeholder={tr('e.g. Fire extinguisher')} /> : null}
+        {kind === 'custom' ? <Field label={tr('Title')} value={title} onChangeText={setTitle} placeholder={tr('e.g. First aid kit')} /> : null}
         <DateField label={tr('Valid from')} value={validFrom} onChange={setValidFrom} />
         <View style={{ paddingVertical: 10 }}>
           <Chips
@@ -195,7 +191,7 @@ export default function ReminderForm() {
       <Section header={tr('Details')}>
         <Field label={tr('Price')} value={price} onChangeText={setPrice} placeholder={tr('Optional')} keyboardType="decimal-pad" suffix={cur} />
         <Field
-          label={tr(kind === 'inspection' ? 'Station' : kind === 'vignette' ? 'Seller' : 'Insurer')}
+          label={tr(kind === 'inspection' ? 'Station' : kind === 'vignette' ? 'Seller' : kind === 'extinguisher' ? 'Service company' : 'Insurer')}
           value={provider}
           onChangeText={setProvider}
           placeholder={tr('Optional')}

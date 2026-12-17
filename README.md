@@ -22,7 +22,7 @@ I do not collect any data at all, and I couldn't even if I wanted to: there is n
 
 ### What the app connects to, and when
 
-Odo only goes online for things you start yourself, and talks directly to the service involved:
+Odo only goes online for things you start yourself, plus one update check you can turn off, and talks directly to the service involved:
 
 | When | Where | What is sent |
 | --- | --- | --- |
@@ -31,25 +31,28 @@ Odo only goes online for things you start yourself, and talks directly to the se
 | A **map** is shown (Android, web) | `tile.openstreetmap.org` | Requests for map images of the area. Your route itself is drawn on the device and never uploaded |
 | A **map** is shown (iOS) | Apple Maps | Handled by iOS, like any app showing a map |
 | You **connect Spotify** (optional) | `accounts.spotify.com`, `api.spotify.com` | Sign-in, then a request for your recently played songs when a journey ends |
+| The app opens (at most twice a day), or you tap **Check for Updates** | `api.github.com` (this repository's latest release) | Nothing about you or your car: a plain request for the latest version number. Turn it off in **Settings → About → Check automatically** |
 
-Nothing is sent anywhere else, and nothing is sent in the background.
+Nothing is sent anywhere else.
 
 ## Features
 
 - **Multiple cars**: name, make, model, year, plate, VIN, colour, fuel type and tank size.
 - **Mileage**: log odometer readings and see an area chart of how the mileage grows, distance per month and your km/day and km/year pace.
-- **Fuel**: litres, price per litre and total (enter any two, the third is calculated), full or partial tank and station.
+- **Fuel**: litres, price per litre and total (enter any two, the third is calculated), full or partial tank and station. LPG cars log LPG and petrol fill-ups separately, each with its own consumption.
   Consumption is worked out tank to tank (L/100 km), with charts, monthly spend, cost per km and average price.
-- **Parts and service**: 13 categories, quick presets, part price and labour, brand and the odometer reading at the change.
+- **Parts and service**: 16 categories, quick presets, part price and labour, brand and the odometer reading at the change.
   Set a replacement interval to get **Upcoming service** reminders, so you never forget an oil change.
 - **Journeys**: press **Start** and Odo records your route, speed, average speed, top speed and duration.
-  The route is drawn on a map, coloured by speed.
-- **Documents and fees** (built for Bulgaria): annual inspection (ГТП), civil liability (Гражданска отговорност), vignette (Винетка), casco, vehicle tax and your own reminders,
+  The route is drawn on a map, coloured by speed. Pause for stops on the way (fuel, shopping) and resume the same journey.
+- **Heat map**: all your journeys on one map, each road colored by how often you drove it.
+- **Documents and fees** (built for Bulgaria): annual inspection (ГТП), civil liability (Гражданска отговорност), vignette (Винетка), casco, vehicle tax, fire extinguisher (Пожарогасител) and your own reminders,
   with notifications 30, 7 and 1 day before expiry.
   - **Vignette**: checked against the official BG TOLL register in one tap.
   - **Insurance and inspection**: the official page opens inside the app with your plate filled in. You solve the security code, and Odo reads the dates and fills in the reminder for you.
 - **Spotify (optional)**: see the songs you listened to on each journey.
 - **Backup**: export and restore everything as a JSON file.
+- **Update check**: Odo tells you when a new version is published here and opens the download.
 - **English and Bulgarian**, and **light, dark or system** appearance.
 
 ## Install

@@ -5,10 +5,10 @@ import { AreaChart, BarChart, StackBar } from '@/components/charts';
 import { CarSwitcher } from '@/components/CarSwitcher';
 import { Button, Card, Chips, CircleButton, Empty, Row, Screen, Section, Segmented, Stat, StatGrid, T } from '@/components/ui';
 import { CATEGORY_META, fmt1, fmt2, fmtDate, fmtInt, fmtKm, fmtMoney, fmtMoney0 } from '@/lib/format';
-import { fuelRows, fuelSummary, monthlyTotals, odometerSeries } from '@/lib/stats';
+import { fuelRows, fuelSummary, monthlyTotals, odometerSeries, rowsOf } from '@/lib/stats';
 import { useCarData, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { PART_CATEGORIES, PartCategory } from '@/lib/types';
+import { FillFuel, isDualFuel, PART_CATEGORIES, PartCategory } from '@/lib/types';
 import { getLocale, t as tr } from '@/lib/i18n';
 
 type Tab = 'mileage' | 'fuel' | 'parts';
@@ -36,7 +36,7 @@ export default function Logs() {
               { label: tr('Mileage'), value: 'mileage' },
             ]}
           />
-          {tab === 'fuel' ? <FuelLog carId={car.id} cur={data.settings.currency} /> : null}
+          {tab === 'fuel' ? <FuelLog carId={car.id} dual={isDualFuel(car)} cur={data.settings.currency} /> : null}
           {tab === 'parts' ? <PartsLog carId={car.id} cur={data.settings.currency} /> : null}
           {tab === 'mileage' ? <MileageLog carId={car.id} color={t.tint} /> : null}
         </>
@@ -47,16 +47,27 @@ export default function Logs() {
 
 const shortMonth = (key: string) => new Date(key + '-01T00:00:00').toLocaleDateString(getLocale(), { month: 'short' });
 
-function FuelLog({ carId, cur }: { carId: string; cur: string }) {
+const tankLabel = (tank: FillFuel) => tr(tank === 'lpg' ? 'LPG' : 'Petrol');
+
+function FuelLog({ carId, cur, dual }: { carId: string; cur: string; dual: boolean }) {
   const t = useTheme();
   const { fuel } = useCarData(carId);
-  const rows = useMemo(() => fuelRows(fuel), [fuel]);
+  // LPG cars: look at one tank at a time, or both together.
+  const [view, setView] = useState<FillFuel | 'both'>('both');
+  const tank = dual && view !== 'both' ? view : undefined;
+  const allRows = useMemo(() => fuelRows(fuel, dual ? 'lpg' : 'petrol'), [fuel, dual]);
+  const rows = rowsOf(allRows, tank);
   const sum = fuelSummary(rows);
-  const monthly = monthlyTotals(fuel, (f) => f.total, 6);
-  const consumption = rows
+  const lpg = dual ? fuelSummary(rowsOf(allRows, 'lpg')) : undefined;
+  const petrol = dual ? fuelSummary(rowsOf(allRows, 'petrol')) : undefined;
+  const monthly = monthlyTotals(rows, (f) => f.total, 6);
+  // One consumption line only makes sense for one tank.
+  const chartTank: FillFuel | undefined = dual ? (tank ?? 'lpg') : undefined;
+  const consumption = rowsOf(allRows, chartTank)
     .filter((r) => r.consumption)
     .map((r) => ({ x: new Date(r.date).getTime(), y: r.consumption! }))
     .reverse();
+  const tankColor = (k: FillFuel) => (dual && k === 'lpg' ? t.teal : t.orange);
 
   if (!fuel.length)
     return (
@@ -70,25 +81,48 @@ function FuelLog({ carId, cur }: { carId: string; cur: string }) {
 
   return (
     <>
+      {dual ? (
+        <Segmented
+          style={{ marginHorizontal: 16, marginBottom: 16 }}
+          value={view}
+          onChange={setView}
+          options={[
+            { label: tr('Both'), value: 'both' },
+            { label: tankLabel('lpg'), value: 'lpg' },
+            { label: tankLabel('petrol'), value: 'petrol' },
+          ]}
+        />
+      ) : null}
       <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
         <Card>
+          {dual && !tank && lpg && petrol ? (
+            <StatGrid>
+              <Stat label={tankLabel('lpg')} color={t.teal} value={lpg.avgConsumption ? fmt1(lpg.avgConsumption) : '—'} unit={tr('L/100km')} />
+              <Stat label={tankLabel('petrol')} color={t.orange} value={petrol.avgConsumption ? fmt1(petrol.avgConsumption) : '—'} unit={tr('L/100km')} />
+              <Stat label={tr('Total spent')} value={fmtMoney0(sum.totalCost, cur)} />
+              <Stat label={tr('{fuel} spent', { fuel: tankLabel('lpg') })} value={fmtMoney0(lpg.totalCost, cur)} />
+              <Stat label={tr('{fuel} spent', { fuel: tankLabel('petrol') })} value={fmtMoney0(petrol.totalCost, cur)} />
+              <Stat label={tr('Per km')} value={sum.costPerKm ? fmtMoney(sum.costPerKm, cur) : '—'} />
+            </StatGrid>
+          ) : (
           <StatGrid>
-            <Stat label={tr('Average')} color={t.orange} value={sum.avgConsumption ? fmt1(sum.avgConsumption) : '—'} unit={tr('L/100km')} />
-            <Stat label={tr('Last')} color={t.orange} value={sum.lastConsumption ? fmt1(sum.lastConsumption) : '—'} unit={tr('L/100km')} />
+            <Stat label={tr('Average')} color={tank ? tankColor(tank) : t.orange} value={sum.avgConsumption ? fmt1(sum.avgConsumption) : '—'} unit={tr('L/100km')} />
+            <Stat label={tr('Last')} color={tank ? tankColor(tank) : t.orange} value={sum.lastConsumption ? fmt1(sum.lastConsumption) : '—'} unit={tr('L/100km')} />
             <Stat label={tr('Total spent')} value={fmtMoney0(sum.totalCost, cur)} />
             <Stat label={tr('Total fuel')} value={fmtInt(sum.totalLiters)} unit={tr('L')} />
             <Stat label={tr('Avg price')} value={fmtMoney(sum.avgPrice, cur)} unit={'/' + tr('L')} />
             <Stat label={tr('Per km')} value={sum.costPerKm ? fmtMoney(sum.costPerKm, cur) : '—'} />
           </StatGrid>
+          )}
         </Card>
       </View>
       {consumption.length >= 2 ? (
         <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
           <Card>
             <T v="headline" style={{ marginBottom: 6 }}>
-              {tr('Consumption')}
+              {chartTank ? tr('{fuel} consumption', { fuel: tankLabel(chartTank) }) : tr('Consumption')}
             </T>
-            <AreaChart data={consumption} color={t.orange} formatY={(v) => `${fmt1(v)} ${tr('L')}`} height={160} />
+            <AreaChart data={consumption} color={chartTank ? tankColor(chartTank) : t.orange} formatY={(v) => `${fmt1(v)} ${tr('L')}`} height={160} />
           </Card>
         </View>
       ) : null}
@@ -105,8 +139,8 @@ function FuelLog({ carId, cur }: { carId: string; cur: string }) {
           <Row
             key={r.id}
             icon={r.fullTank ? 'flame' : 'flame-outline'}
-            iconColor={t.orange}
-            title={`${fmt2(r.liters)} ${tr('L')} · ${fmtMoney(r.total, cur)}`}
+            iconColor={tankColor(r.tank)}
+            title={`${dual ? `${tankLabel(r.tank)} · ` : ''}${fmt2(r.liters)} ${tr('L')} · ${fmtMoney(r.total, cur)}`}
             subtitle={[
               fmtDate(r.date),
               fmtKm(r.km),

@@ -1,4 +1,4 @@
-import type { FuelEntry, MileageEntry, PartEntry, TrackPoint } from './types';
+import type { FillFuel, FuelEntry, MileageEntry, PartEntry, TrackPoint } from './types';
 
 export interface Reading {
   date: string;
@@ -31,33 +31,49 @@ export function kmPerDay(series: Reading[]) {
 }
 
 export interface FuelRow extends FuelEntry {
-  distance?: number; // km since previous fill-up
-  consumption?: number; // L/100km, only for full-tank fills with a previous full fill
+  /** Which tank this fill went into; always set (LPG cars: lpg or petrol, other cars: the default). */
+  tank: FillFuel;
+  distance?: number; // km since the previous fill of the same tank
+  consumption?: number; // L/100km, only for full-tank fills with a previous full fill of the same tank
+  span?: number; // km since that previous full fill (what `consumption` is measured over)
 }
 
 /**
  * Consumption uses the "full-to-full" method: liters added between two full tanks
  * (including partial fills in between) divided by distance between them.
+ * Each tank is counted on its own, so an LPG car's petrol top-ups don't distort its LPG figure.
+ * `mainFuel` is the tank for fills that don't say (an LPG car's older entries are LPG).
  */
-export function fuelRows(fuel: FuelEntry[]): FuelRow[] {
+export function fuelRows(fuel: FuelEntry[], mainFuel: FillFuel = 'petrol'): FuelRow[] {
   const asc = [...fuel].sort((a, b) => a.km - b.km || a.date.localeCompare(b.date));
   const rows: FuelRow[] = [];
-  let lastFullIdx = -1;
-  asc.forEach((f, i) => {
-    const row: FuelRow = { ...f };
-    if (i > 0) row.distance = f.km - asc[i - 1].km;
+  const prev = new Map<FillFuel, FuelRow>();
+  const sinceFull = new Map<FillFuel, { km: number; liters: number }>();
+  for (const f of asc) {
+    const tank = f.fuel ?? mainFuel;
+    const row: FuelRow = { ...f, tank };
+    const p = prev.get(tank);
+    if (p) row.distance = f.km - p.km;
+    const open = sinceFull.get(tank);
+    if (open) open.liters += f.liters;
     if (f.fullTank) {
-      if (lastFullIdx >= 0) {
-        const liters = asc.slice(lastFullIdx + 1, i + 1).reduce((s, x) => s + x.liters, 0);
-        const dist = f.km - asc[lastFullIdx].km;
-        if (dist > 0) row.consumption = (liters / dist) * 100;
+      if (open) {
+        const dist = f.km - open.km;
+        if (dist > 0) {
+          row.consumption = (open.liters / dist) * 100;
+          row.span = dist;
+        }
       }
-      lastFullIdx = i;
+      sinceFull.set(tank, { km: f.km, liters: 0 });
     }
+    prev.set(tank, row);
     rows.push(row);
-  });
+  }
   return rows.reverse();
 }
+
+/** Fill-ups of one tank, or all of them. */
+export const rowsOf = (rows: FuelRow[], tank?: FillFuel) => (tank ? rows.filter((r) => r.tank === tank) : rows);
 
 export function fuelSummary(rows: FuelRow[]) {
   const withC = rows.filter((r) => r.consumption);
@@ -65,7 +81,7 @@ export function fuelSummary(rows: FuelRow[]) {
   const totalCost = rows.reduce((s, r) => s + r.total, 0);
   const kms = rows.length > 1 ? Math.max(...rows.map((r) => r.km)) - Math.min(...rows.map((r) => r.km)) : 0;
   const avgConsumption = withC.length
-    ? withC.reduce((s, r) => s + (r.consumption ?? 0) * (r.distance ?? 1), 0) / withC.reduce((s, r) => s + (r.distance ?? 1), 0)
+    ? withC.reduce((s, r) => s + (r.consumption ?? 0) * (r.span ?? 1), 0) / withC.reduce((s, r) => s + (r.span ?? 1), 0)
     : undefined;
   return {
     totalLiters,
@@ -122,11 +138,12 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-export function journeyStats(points: TrackPoint[], startedAt: number, endedAt: number) {
+export function journeyStats(points: TrackPoint[], startedAt: number, endedAt: number, pausedMs = 0) {
   let distanceKm = 0;
   let movingMs = 0;
   let maxKmh = 0;
   for (let i = 1; i < points.length; i++) {
+    if (points[i].resume) continue; // across a pause: neither distance nor time
     const d = haversineKm(points[i - 1], points[i]);
     const dt = points[i].t - points[i - 1].t;
     distanceKm += d;
@@ -134,7 +151,7 @@ export function journeyStats(points: TrackPoint[], startedAt: number, endedAt: n
     if (segKmh > 3 || points[i].speed > 3) movingMs += dt;
   }
   for (const p of points) maxKmh = Math.max(maxKmh, p.speed);
-  const durationMs = Math.max(0, endedAt - startedAt);
+  const durationMs = Math.max(0, endedAt - startedAt - pausedMs);
   return {
     distanceKm,
     durationMs,

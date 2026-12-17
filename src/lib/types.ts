@@ -1,5 +1,8 @@
 export type FuelType = 'petrol' | 'diesel' | 'lpg' | 'electric' | 'hybrid';
 
+/** LPG cars have two tanks (LPG and petrol), so their fill-ups say which one. */
+export const isDualFuel = (car?: { fuelType: FuelType }) => car?.fuelType === 'lpg';
+
 export interface Car {
   id: string;
   name: string;
@@ -36,11 +39,16 @@ export interface PartEntry {
   nextServiceKm?: number; // interval in km, e.g. 15000 for oil
 }
 
+/** What went into the tank. Only LPG cars choose: they also fill petrol, in a separate tank. */
+export type FillFuel = 'lpg' | 'petrol';
+
 export interface FuelEntry {
   id: string;
   carId: string;
   date: string;
   km: number; // odometer at fill-up
+  /** LPG cars only; missing means the car's main fuel (LPG). */
+  fuel?: FillFuel;
   liters: number;
   pricePerLiter: number;
   total: number;
@@ -54,6 +62,8 @@ export interface TrackPoint {
   lng: number;
   t: number; // ms epoch
   speed: number; // km/h
+  /** First point after a pause: the stretch before it was not driven, so it isn't counted. */
+  resume?: true;
 }
 
 export interface PlayedTrack {
@@ -79,11 +89,13 @@ export interface Journey {
   avgKmh: number;
   movingAvgKmh: number;
   maxKmh: number;
+  /** Time spent paused (stops like a fuel station), not counted in the duration. */
+  pausedMs?: number;
   tracks?: PlayedTrack[];
   addedToOdometer?: boolean;
 }
 
-export type ReminderKind = 'inspection' | 'insurance' | 'vignette' | 'casco' | 'tax' | 'custom';
+export type ReminderKind = 'inspection' | 'insurance' | 'vignette' | 'casco' | 'tax' | 'extinguisher' | 'custom';
 
 /** A document or fee that expires on a date (annual inspection, insurance, vignette…). */
 export interface Reminder {
@@ -116,6 +128,8 @@ export interface Settings {
   activeCarId?: string;
   spotifyClientId?: string;
   spotify?: SpotifyAuth;
+  /** Look for a new Odo release on GitHub at launch (default on). */
+  updateCheck?: boolean;
 }
 
 export interface Data {
@@ -136,11 +150,14 @@ export const PART_CATEGORIES = [
   'Tires & Wheels',
   'Battery & Electrical',
   'Engine',
+  'Cooling',
+  'Fuel System',
   'Suspension',
   'Transmission',
   'Timing',
   'Body & Glass',
   'Interior',
+  'Audio',
   'Inspection',
   'Other',
 ] as const;

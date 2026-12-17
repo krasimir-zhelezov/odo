@@ -46,8 +46,8 @@ const project = (lat: number, lng: number, z: number) => {
   return { x: ((lng + 180) / 360) * s, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s };
 };
 
-/** Tiles to draw and the route in screen pixels, for a w×height box fitted to the route (or centered on the last point when live). */
-export function tileView(pts: TrackPoint[], w: number, height: number, live?: boolean) {
+/** Tiles covering a w×height box fitted to `pts` (or centered on the last point when live), and a lat/lng → screen-pixel projector. */
+export function fitTiles(pts: { lat: number; lng: number }[], w: number, height: number, live?: boolean) {
   if (!w || !pts.length) return null;
   const pad = 36;
   let z = 15;
@@ -58,9 +58,13 @@ export function tileView(pts: TrackPoint[], w: number, height: number, live?: bo
     cx = p.x;
     cy = p.y;
   } else {
-    const lats = pts.map((p) => p.lat);
-    const lngs = pts.map((p) => p.lng);
-    const [n, s, e, wst] = [Math.max(...lats), Math.min(...lats), Math.max(...lngs), Math.min(...lngs)];
+    let n = -90, s = 90, e = -180, wst = 180;
+    for (const p of pts) {
+      if (p.lat > n) n = p.lat;
+      if (p.lat < s) s = p.lat;
+      if (p.lng > e) e = p.lng;
+      if (p.lng < wst) wst = p.lng;
+    }
     for (z = 17; z > 2; z--) {
       const a = project(n, wst, z);
       const b = project(s, e, z);
@@ -82,9 +86,16 @@ export function tileView(pts: TrackPoint[], w: number, height: number, live?: bo
       tiles.push({ key: `${z}/${tx}/${ty}`, url: `https://tile.openstreetmap.org/${z}/${wx}/${ty}.png`, left: tx * TILE - ox, top: ty * TILE - oy });
     }
   }
-  const xy = pts.map((p) => {
+  const toXY = (p: { lat: number; lng: number }) => {
     const q = project(p.lat, p.lng, z);
     return [q.x - ox, q.y - oy] as const;
-  });
-  return { tiles, xy };
+  };
+  return { tiles, toXY };
+}
+
+/** Tiles to draw and the route in screen pixels, for a w×height box fitted to the route (or centered on the last point when live). */
+export function tileView(pts: TrackPoint[], w: number, height: number, live?: boolean) {
+  const fit = fitTiles(pts, w, height, live);
+  if (!fit) return null;
+  return { tiles: fit.tiles, xy: pts.map(fit.toXY) };
 }

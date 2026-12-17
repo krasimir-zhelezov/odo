@@ -7,8 +7,9 @@ import { Documents } from '@/components/Documents';
 import { CarSwitcher } from '@/components/CarSwitcher';
 import { Button, Card, CircleButton, Empty, haptic, IconName, Row, Screen, Section, Stat, StatGrid, T } from '@/components/ui';
 import { CATEGORY_META, fmt1, fmtDate, fmtInt, fmtKm, fmtMoney, fmtMoney0 } from '@/lib/format';
-import { currentOdometer, fuelRows, fuelSummary, kmPerDay, odometerSeries, upcomingService } from '@/lib/stats';
+import { currentOdometer, fuelRows, fuelSummary, kmPerDay, odometerSeries, rowsOf, upcomingService } from '@/lib/stats';
 import { useCarData, useStore } from '@/lib/store';
+import { isDualFuel } from '@/lib/types';
 import { useTheme } from '@/lib/theme';
 import { plural, t as tr } from '@/lib/i18n';
 
@@ -21,7 +22,12 @@ export default function Garage() {
   const series = useMemo(() => odometerSeries(mileage, fuel, parts), [mileage, fuel, parts]);
   const odo = currentOdometer(series);
   const perDay = kmPerDay(series);
-  const fuelS = useMemo(() => fuelSummary(fuelRows(fuel)), [fuel]);
+  const dual = isDualFuel(car);
+  const fuelS = useMemo(() => {
+    const rows = fuelRows(fuel, dual ? 'lpg' : 'petrol');
+    // Total spend and cost per km cover every fill; consumption is the main tank's.
+    return { ...fuelSummary(rows), avgConsumption: fuelSummary(rowsOf(rows, dual ? 'lpg' : undefined)).avgConsumption };
+  }, [fuel, dual]);
   const partsCost = parts.reduce((s, p) => s + p.price + (p.labor ?? 0), 0);
   const thisMonth = new Date().toISOString().slice(0, 7);
   const monthSpend =
@@ -43,7 +49,7 @@ export default function Garage() {
   }
 
   const recent = [
-    ...fuel.map((f) => ({ id: 'f' + f.id, date: f.date, icon: 'flame' as IconName, color: t.orange, title: tr('{l} L fuel', { l: fmt1(f.liters) }), sub: f.station || fmtKm(f.km), value: fmtMoney(f.total, cur), go: () => router.push({ pathname: '/fuel', params: { id: f.id } }) })),
+    ...fuel.map((f) => ({ id: 'f' + f.id, date: f.date, icon: 'flame' as IconName, color: t.orange, title: dual ? tr(f.fuel === 'petrol' ? '{l} L petrol' : '{l} L LPG', { l: fmt1(f.liters) }) : tr('{l} L fuel', { l: fmt1(f.liters) }), sub: f.station || fmtKm(f.km), value: fmtMoney(f.total, cur), go: () => router.push({ pathname: '/fuel', params: { id: f.id } }) })),
     ...parts.map((p) => ({ id: 'p' + p.id, date: p.date, icon: CATEGORY_META[p.category].icon, color: CATEGORY_META[p.category].color, title: p.name, sub: `${tr(p.category)} · ${fmtKm(p.km)}`, value: fmtMoney(p.price + (p.labor ?? 0), cur), go: () => router.push({ pathname: '/part', params: { id: p.id } }) })),
     ...mileage.map((m) => ({ id: 'm' + m.id, date: m.date, icon: 'speedometer' as IconName, color: t.tint, title: fmtKm(m.km), sub: m.note || tr('Odometer reading'), value: '', go: () => router.push({ pathname: '/mileage', params: { id: m.id } }) })),
   ]

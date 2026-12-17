@@ -78,6 +78,17 @@ export const KIND_META: Record<ReminderKind, KindMeta> = {
     color: '#FF2D55',
     presets: [{ label: '1 year', months: 12 }],
   },
+  extinguisher: {
+    label: 'Fire extinguisher',
+    bg: 'Пожарогасител',
+    icon: 'flame',
+    color: '#FF3B30',
+    presets: [
+      { label: '1 year', months: 12 },
+      { label: '2 years', months: 24 },
+      { label: '5 years', months: 60 },
+    ],
+  },
   custom: {
     label: 'Other',
     bg: 'Друго',
@@ -90,8 +101,8 @@ export const KIND_META: Record<ReminderKind, KindMeta> = {
   },
 };
 
-/** The three documents every Bulgarian car needs, shown even before they are set. */
-export const ESSENTIAL_KINDS: ReminderKind[] = ['inspection', 'insurance', 'vignette'];
+/** What every Bulgarian car needs, shown even before it is set. */
+export const ESSENTIAL_KINDS: ReminderKind[] = ['inspection', 'insurance', 'vignette', 'extinguisher'];
 
 /** Kind name in the app language. */
 export const kindLabel = (k: ReminderKind) => t(KIND_META[k].label);
@@ -230,36 +241,45 @@ const OFFSETS = [30, 7, 1, 0];
  * Schedules on-device notifications 30, 7 and 1 day(s) before and on the expiry day (09:00).
  * Returns the new notification ids. Nothing is scheduled on the web.
  */
+// The Android channel only needs creating once per app run.
+let channelReady: Promise<unknown> | null = null;
+const ensureChannel = () => {
+  if (Platform.OS !== 'android') return Promise.resolve();
+  channelReady ??= Notifications.setNotificationChannelAsync('reminders', { name: t('Reminders'), importance: Notifications.AndroidImportance.HIGH }).catch(() => {
+    channelReady = null;
+  });
+  return channelReady;
+};
+
 export async function scheduleReminder(r: Reminder, car?: Car): Promise<string[]> {
   if (Platform.OS === 'web') return [];
-  await cancelReminder(r);
-  const perm = await Notifications.getPermissionsAsync();
+  // Native calls run side by side: one after another they add up on slower Android phones.
+  const [, perm] = await Promise.all([cancelReminder(r), Notifications.getPermissionsAsync(), ensureChannel()]);
   let granted = perm.granted;
   if (!granted && perm.canAskAgain) granted = (await Notifications.requestPermissionsAsync()).granted;
   if (!granted) return [];
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('reminders', { name: t('Reminders'), importance: Notifications.AndroidImportance.HIGH });
-  }
-  const ids: string[] = [];
   const title = reminderTitle(r);
-  for (const off of OFFSETS) {
+  const body = `${car?.name ?? t('Your car')}${car?.plate ? ` (${car.plate})` : ''} · ${t('valid until {date}', { date: fromISO(r.expiresAt).toLocaleDateString(getLocale()) })}`;
+  const times = OFFSETS.map((off) => {
     const when = fromISO(r.expiresAt);
     when.setDate(when.getDate() - off);
     when.setHours(9, 0, 0, 0);
-    if (when.getTime() <= Date.now()) continue;
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: off === 0 ? t('{title} expires today', { title }) : plural(off, '{title} expires in {n} day', '{title} expires in {n} days').split('{title}').join(title),
-        body: `${car?.name ?? t('Your car')}${car?.plate ? ` (${car.plate})` : ''} · ${t('valid until {date}', { date: fromISO(r.expiresAt).toLocaleDateString(getLocale()) })}`,
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: 'reminders' },
-    });
-    ids.push(id);
-  }
-  return ids;
+    return { off, when };
+  }).filter(({ when }) => when.getTime() > Date.now());
+  return Promise.all(
+    times.map(({ off, when }) =>
+      Notifications.scheduleNotificationAsync({
+        content: {
+          title: off === 0 ? t('{title} expires today', { title }) : plural(off, '{title} expires in {n} day', '{title} expires in {n} days').split('{title}').join(title),
+          body,
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when, channelId: 'reminders' },
+      }),
+    ),
+  );
 }
 
 export async function cancelReminder(r: Pick<Reminder, 'notificationIds'>) {
   if (Platform.OS === 'web') return;
-  for (const id of r.notificationIds ?? []) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+  await Promise.all((r.notificationIds ?? []).map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }

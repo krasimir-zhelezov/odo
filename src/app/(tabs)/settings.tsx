@@ -1,7 +1,7 @@
 import { exchangeCodeAsync, ResponseType, useAuthRequest } from 'expo-auth-session';
 import * as Linking from 'expo-linking';
 import React, { useEffect, useState } from 'react';
-import { Platform, Share, TextInput, View } from 'react-native';
+import { Platform, Share, Switch, TextInput, View } from 'react-native';
 import { Button, Chips, Field, Row, Screen, Section, Segmented, T } from '@/components/ui';
 import { confirmDestructive, notify } from '@/lib/confirm';
 import { demoData } from '@/lib/demo';
@@ -10,6 +10,7 @@ import { emptyData, useStore } from '@/lib/store';
 import { font, type, useTheme } from '@/lib/theme';
 import type { Data } from '@/lib/types';
 import { plural, t as tr } from '@/lib/i18n';
+import { appVersion, fetchUpdate, promptUpdate } from '@/lib/updates';
 
 const CURRENCIES = ['€', '$', '£', 'лв ', 'CHF ', 'zł ', 'kr '];
 
@@ -134,10 +135,55 @@ export default function Settings() {
         />
       </Section>
 
-      <Section header={tr('About')} footer={tr('Odo keeps your data on this device. No account, no servers, no tracking. Spotify is optional and talks directly to Spotify from your device.')}>
-        <Row icon="car-sport" iconColor={t.gray} title="Odo" value="1.0.0" />
+      <Section
+        header={tr('About')}
+        footer={tr('Odo keeps your data on this device. No account, no servers, no tracking. Spotify is optional and talks directly to Spotify from your device. The update check only asks GitHub for the latest version number.')}
+      >
+        <Row icon="car-sport" iconColor={t.gray} title="Odo" value={appVersion} />
+        {Platform.OS !== 'web' ? <UpdateRows /> : null}
       </Section>
     </Screen>
+  );
+}
+
+function UpdateRows() {
+  const t = useTheme();
+  const { data, setSettings } = useStore();
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try {
+      const u = await fetchUpdate();
+      if (u) promptUpdate(u, false);
+      else notify(tr('Odo is up to date'), tr('You have the latest version, {v}.', { v: appVersion }));
+    } catch {
+      notify(tr('Could not check for updates'), tr('Check your internet connection and try again.'));
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <>
+      <Row
+        icon="cloud-download"
+        iconColor={t.tint}
+        title={tr('Check for Updates')}
+        value={checking ? tr('Checking…') : undefined}
+        onPress={checking ? undefined : check}
+      />
+      <Row
+        icon="notifications"
+        iconColor={t.green}
+        title={tr('Check automatically')}
+        subtitle={tr('Ask when a new version is out')}
+        right={
+          <Switch
+            value={data.settings.updateCheck !== false}
+            onValueChange={(v) => setSettings({ updateCheck: v })}
+          />
+        }
+      />
+    </>
   );
 }
 

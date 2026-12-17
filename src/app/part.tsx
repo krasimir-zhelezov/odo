@@ -17,6 +17,9 @@ const PRESETS: Partial<Record<PartCategory, { name: string; interval?: number }[
   Brakes: [{ name: 'Front pads', interval: 40000 }, { name: 'Rear pads', interval: 60000 }, { name: 'Front discs', interval: 80000 }, { name: 'Rear discs' }],
   'Tires & Wheels': [{ name: 'Summer tires' }, { name: 'Winter tires' }, { name: 'Alignment' }, { name: 'Tire rotation', interval: 10000 }],
   'Battery & Electrical': [{ name: 'Battery' }, { name: 'Spark plugs', interval: 60000 }, { name: 'Bulbs' }],
+  Cooling: [{ name: 'Radiator' }, { name: 'Thermostat' }, { name: 'Water pump', interval: 120000 }, { name: 'Radiator fan' }, { name: 'Coolant hoses' }, { name: 'Coolant reservoir' }, { name: 'Intercooler' }, { name: 'Air intake' }],
+  'Fuel System': [{ name: 'Fuel pump' }, { name: 'Fuel filter', interval: 60000 }, { name: 'Fuel injectors' }, { name: 'Fuel pressure regulator' }, { name: 'Fuel lines' }, { name: 'Fuel tank' }],
+  Audio: [{ name: 'Radio' }, { name: 'Speakers' }, { name: 'Subwoofer' }, { name: 'Amplifier' }, { name: 'Antenna' }, { name: 'Audio wiring' }],
   Timing: [{ name: 'Timing belt kit', interval: 120000 }, { name: 'Water pump', interval: 120000 }],
   Inspection: [{ name: 'Annual inspection' }, { name: 'Full service', interval: 30000 }],
 };

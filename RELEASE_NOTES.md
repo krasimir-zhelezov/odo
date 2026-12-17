@@ -1,3 +1,49 @@
+# Odo 1.1.0
+
+Pause a journey at a stop, a heat map of the roads you drive, separate LPG and petrol fill-ups, a fire extinguisher reminder, new part categories and an update check. For Android and iPhone.
+
+## New
+
+- **Heat map of your journeys**: every recorded journey on one map, with each road colored by how many times you drove it, from blue (once) to yellow (most often). Shows the length of road you've covered and your most-driven stretch. Open it from the Drive tab. On iPhone you can pan and zoom it.
+- **New part categories**, each with its own presets:
+  - **Cooling**: radiator, thermostat, water pump, radiator fan, coolant hoses and reservoir, intercooler, air intake
+  - **Fuel System**: fuel pump, fuel filter, injectors, pressure regulator, fuel lines, fuel tank
+  - **Audio**: radio, speakers, subwoofer, amplifier, antenna, audio wiring
+- **Pause a journey**: stopping at a fuel station or a shop no longer means ending the journey and starting a new one. Tap **Pause**, then **Resume** when you drive on. While paused, GPS is off, the screen can sleep and the time isn't counted in the journey's duration or averages. The journey shows how long it was paused.
+- **Update check**: Odo tells you when a new version is out and opens the download. It checks GitHub at most twice a day, and you can turn it off or check yourself in **Settings → About**. This is the last version you need to install by hand to hear about the next one.
+- **LPG cars: log LPG and petrol fill-ups separately.** Pick LPG or Petrol when adding a fill-up. Each tank gets its own consumption (L/100 km), spend and price, so a petrol top-up no longer throws off your LPG figures. The fuel log can show both tanks together or one at a time. Fill-ups you logged before count as LPG; open one to switch it to Petrol.
+- **Fire extinguisher reminder** (Пожарогасител): always listed under Documents & fees next to inspection, civil liability and vignette, with 1, 2 and 5 year presets, so you know when it's due for service or replacement.
+- The demo car now includes a week of city drives, so the heat map has something to show.
+
+## Improved
+
+- **New launch screen**: the Odo speedometer on blue, centred, instead of a stretched placeholder image.
+- **The screen stays on while a journey is recording**, so the phone doesn't lock itself mid-drive. You can still turn the screen off yourself. Once you stop the journey, the screen sleeps normally again.
+- **More accurate average consumption** when you log partial fill-ups between full tanks. The average used to lean too much on the last stretch before a full tank.
+- **Saving is faster on Android**, especially on older phones. Reminders close as soon as you tap Save, and saving anything no longer rewrites all your recorded routes. Your existing data is moved to the new format automatically the first time you open 1.1.0.
+
+## Download
+
+| Platform | File | How to install |
+| --- | --- | --- |
+| Android | `Odo-1.1.0.apk` | Open it on your phone. It updates 1.0.x in place and keeps your data |
+| iPhone | `Odo-1.1.0.ipa` | Unsigned; install with AltStore or Sideloadly using your Apple ID. It updates 1.0.0 in place and keeps your data |
+
+## Privacy
+
+The heat map is worked out on your device from journeys already stored there. Only map images are downloaded (Apple Maps on iPhone, OpenStreetMap on Android).
+
+One new connection: the update check asks GitHub for the latest Odo version when the app opens, at most twice a day. It sends nothing about you or your car, and you can turn it off in **Settings → About**.
+
+## Checksum (SHA-256)
+
+```
+67a2bf489c388a142f5732f5ef7439932aa8cd463f80615b6868f44901666a80  Odo-1.1.0.apk
+16a8daa1f1dfbc8e4c9e56e1df34c5bfeff2991a77ff4c3d11ce3f8c587cfc30  Odo-1.1.0.ipa
+```
+
+---
+
 # Odo 1.0.1 (Android)
 
 A fix for Android only. The iPhone app stays at 1.0.0.

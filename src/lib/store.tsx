@@ -5,6 +5,65 @@ import type { Car, Data, FuelEntry, Journey, MileageEntry, PartEntry, Reminder, 
 // Everything lives on the device: AsyncStorage maps to native storage on iOS/Android
 // and to localStorage on the web. Nothing is sent to a server.
 const KEY = 'garage:data:v1';
+// Journeys hold thousands of GPS points each, so every journey gets its own key and is only
+// written when it changes. Saving a reminder or a fill-up then stays a small write, and no
+// single value grows past Android's ~2 MB per-item read limit.
+const JOURNEYS_KEY = 'garage:journeys:v1'; // list of journey ids
+const journeyKey = (id: string) => `garage:journey:${id}`;
+
+/** What is already on disk, so a save only writes what changed. */
+interface Saved {
+  main?: string;
+  journeys: Map<string, Journey>;
+}
+
+async function loadData(saved: Saved): Promise<Data | null> {
+  const [[, raw], [, idsRaw]] = await AsyncStorage.multiGet([KEY, JOURNEYS_KEY]);
+  if (!raw && !idsRaw) return null;
+  const base: Partial<Data> = raw ? JSON.parse(raw) : {};
+  // Before 1.1.0 journeys were stored inside the main value; the first save moves them out.
+  const byId = new Map<string, Journey>((base.journeys ?? []).map((j) => [j.id, j]));
+  const ids: string[] = idsRaw ? JSON.parse(idsRaw) : [];
+  if (ids.length) {
+    for (const [, v] of await AsyncStorage.multiGet(ids.map(journeyKey))) {
+      if (!v) continue;
+      try {
+        const j: Journey = JSON.parse(v);
+        byId.set(j.id, j);
+        saved.journeys.set(j.id, j);
+      } catch {
+        // Skip a damaged journey rather than losing everything.
+      }
+    }
+  }
+  return { ...emptyData(), ...base, journeys: [...byId.values()] };
+}
+
+async function persist(data: Data, saved: Saved) {
+  const main = JSON.stringify({ ...data, journeys: [] });
+  const sets: [string, string][] = [];
+  if (main !== saved.main) sets.push([KEY, main]);
+
+  const current = new Map(data.journeys.map((j) => [j.id, j]));
+  for (const j of data.journeys) if (saved.journeys.get(j.id) !== j) sets.push([journeyKey(j.id), JSON.stringify(j)]);
+  const removed = [...saved.journeys.keys()].filter((id) => !current.has(id));
+  const idsChanged = removed.length > 0 || data.journeys.some((j) => !saved.journeys.has(j.id));
+  if (idsChanged) sets.push([JOURNEYS_KEY, JSON.stringify([...current.keys()])]);
+  if (!sets.length && !removed.length) return;
+
+  // Mark as saved up front so an overlapping save doesn't write the same things again.
+  const prev = { main: saved.main, journeys: saved.journeys };
+  saved.main = main;
+  saved.journeys = current;
+  try {
+    if (sets.length) await AsyncStorage.multiSet(sets);
+    if (removed.length) await AsyncStorage.multiRemove(removed.map(journeyKey));
+  } catch {
+    // Retry everything that wasn't confirmed on the next change.
+    saved.main = undefined;
+    saved.journeys = new Map([...prev.journeys].filter(([id, j]) => current.get(id) === j && !sets.some(([k]) => k === journeyKey(id))));
+  }
+}
 
 export const emptyData = (): Data => ({
   version: 1,
@@ -39,11 +98,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Data>(emptyData);
   const [ready, setReady] = useState(false);
   const loaded = useRef(false);
+  const saved = useRef<Saved>({ journeys: new Map() });
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (raw) setData({ ...emptyData(), ...JSON.parse(raw) });
+    loadData(saved.current)
+      .then((d) => {
+        if (d) setData(d);
       })
       .catch(() => {})
       .finally(() => {
@@ -52,10 +112,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Persist on every change (debounced) once the initial load finished.
+  // Persist on every change (debounced, after the screen's close animation) once the initial load finished.
   useEffect(() => {
     if (!loaded.current) return;
-    const t = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {}), 150);
+    const t = setTimeout(() => persist(data, saved.current).catch(() => {}), 350);
     return () => clearTimeout(t);
   }, [data]);
 

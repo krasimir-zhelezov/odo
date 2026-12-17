@@ -11,7 +11,7 @@ import { tracksBetween, validToken } from '@/lib/spotify';
 import { journeyStats } from '@/lib/stats';
 import { useCarData, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { cancelJourney, startJourney, stopJourney, useActiveJourney, useTicker } from '@/lib/tracker';
+import { cancelJourney, pausedSoFar, pauseJourney, resumeJourney, startJourney, stopJourney, useActiveJourney, useTicker } from '@/lib/tracker';
 import { t as tr } from '@/lib/i18n';
 
 export default function Drive() {
@@ -20,7 +20,7 @@ export default function Drive() {
   const { journeys } = useCarData(car?.id);
   const active = useActiveJourney();
   const [busy, setBusy] = useState(false);
-  useTicker(!!active);
+  useTicker(!!active && !active.pausedAt);
 
   const start = async () => {
     if (!car) return;
@@ -67,12 +67,24 @@ export default function Drive() {
 
   if (active) {
     const now = Date.now();
-    const s = journeyStats(active.points, active.startedAt, now);
+    const paused = !!active.pausedAt;
+    const s = journeyStats(active.points, active.startedAt, now, pausedSoFar(active, now));
     const last = active.points[active.points.length - 1];
-    const speedNow = last && now - last.t < 15000 ? last.speed : 0;
+    const speedNow = !paused && last && now - last.t < 15000 ? last.speed : 0;
+    const togglePause = async () => {
+      setBusy(true);
+      try {
+        await (paused ? resumeJourney() : pauseJourney());
+        haptic('medium');
+      } catch (e) {
+        notify(tr('Could not resume'), e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    };
     const activeCar = data.cars.find((c) => c.id === active.carId) ?? car;
     return (
-      <Screen title={tr('Recording')} subtitle={activeCar.name}>
+      <Screen title={paused ? tr('Paused') : tr('Recording')} subtitle={activeCar.name}>
         <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
           {active.points.length ? (
             <RouteMap points={active.points} live height={280} />
@@ -89,14 +101,26 @@ export default function Drive() {
         <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
           <Card>
             <View style={{ alignItems: 'center', marginBottom: 18 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Pulse color={t.red} />
-                <T v="footnote" color={t.red} style={{ fontWeight: '700', textTransform: 'uppercase' }}>
-                  {tr('Live')} · {active.mode === 'background' ? tr('background') : tr('keep app open')}
-                </T>
-              </View>
-              <T style={{ fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1, marginTop: 6 }}>
-                {fmtDuration(now - active.startedAt, true)}
+              {paused ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="pause" size={12} color={t.orange} />
+                  <T v="footnote" color={t.orange} style={{ fontWeight: '700', textTransform: 'uppercase' }}>
+                    {tr('Paused')} · {tr('GPS off')}
+                  </T>
+                </View>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Pulse color={t.red} />
+                  <T v="footnote" color={t.red} style={{ fontWeight: '700', textTransform: 'uppercase' }}>
+                    {tr('Live')} · {active.mode === 'background' ? tr('background') : tr('keep app open')}
+                  </T>
+                </View>
+              )}
+              <T
+                color={paused ? t.text2 : undefined}
+                style={{ fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1, marginTop: 6 }}
+              >
+                {fmtDuration(s.durationMs, true)}
               </T>
             </View>
             <StatGrid>
@@ -109,7 +133,17 @@ export default function Drive() {
         </View>
 
         <View style={{ marginHorizontal: 16, gap: 10 }}>
-          <Button title={tr('Stop & Save')} icon="stop" color={t.red} onPress={stop} loading={busy} />
+          {paused ? (
+            <Button title={tr('Resume')} icon="play" color={t.green} onPress={togglePause} loading={busy} />
+          ) : (
+            <Button title={tr('Pause')} icon="pause" color={t.orange} onPress={togglePause} loading={busy} />
+          )}
+          <Button title={tr('Stop & Save')} icon="stop" color={t.red} variant={paused ? 'filled' : 'tinted'} onPress={stop} loading={busy} />
+          {paused ? (
+            <T v="footnote" color={t.text2} style={{ textAlign: 'center', marginHorizontal: 16 }}>
+              {tr('Nothing is recorded while paused and the time doesn’t count. Tap Resume when you drive on.')}
+            </T>
+          ) : null}
           <Button
             title={tr('Discard')}
             variant="plain"
@@ -153,6 +187,9 @@ export default function Drive() {
               </StatGrid>
             </Card>
           </View>
+          <Section>
+            <Row icon="flame" iconColor={t.orange} title={tr('Heat map')} subtitle={tr('The roads you drive most')} onPress={() => router.push('/heatmap')} />
+          </Section>
           <Section header={tr('History')}>
             {journeys.map((j) => (
               <Row
