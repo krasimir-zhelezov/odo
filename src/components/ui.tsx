@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -358,14 +358,40 @@ export function Chips<V extends string>({
   labelFor?: (v: V) => string;
 }) {
   const t = useTheme();
+  // Keep the chosen chip in view, e.g. when a preset picks a category further along the row.
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const xs = useRef(new Map<string, { x: number; w: number }>());
+  const width = useRef(0);
+  const reveal = (animated: boolean) => {
+    const pos = value != null ? xs.current.get(value) : undefined;
+    if (pos && width.current) scroll.current?.scrollTo({ x: Math.max(0, pos.x - (width.current - pos.w) / 2), animated });
+  };
+  const revealRef = useRef(reveal);
+  useEffect(() => {
+    revealRef.current = reveal;
+  });
+  useEffect(() => revealRef.current(true), [value]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+    <ScrollView
+      ref={scroll}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+      onLayout={(e) => {
+        width.current = e.nativeEvent.layout.width;
+        reveal(false); // on first show too
+      }}
+    >
       {options.map((o) => {
         const active = o === value;
         const c = colorFor?.(o) ?? t.tint;
         return (
           <Pressable
             key={o}
+            onLayout={(e) => {
+              xs.current.set(o, { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width });
+              if (o === value) reveal(false);
+            }}
             onPress={() => (haptic(), onChange(o))}
             style={[styles.chip, { backgroundColor: active ? c : t.card, borderColor: active ? c : t.separator }]}
           >

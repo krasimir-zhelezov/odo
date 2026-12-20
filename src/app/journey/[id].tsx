@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Image, Linking, Pressable, TextInput, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { AreaChart } from '@/components/charts';
 import { RouteMap } from '@/components/RouteMap';
 import { close, Card, Row, Section, Sheet, Stat, StatGrid, T } from '@/components/ui';
@@ -66,6 +66,7 @@ export default function JourneyDetail() {
         <T v="subhead" color={t.text2} style={{ marginTop: 2 }}>
           {car?.name} · {fmtTime(j.startedAt)} – {fmtTime(j.endedAt)}
           {j.pausedMs ? ` · ${tr('paused {time}', { time: fmtDuration(j.pausedMs) })}` : ''}
+          {j.auto ? ` · ${tr('detected automatically')}` : ''}
         </T>
       </View>
 
@@ -142,6 +143,15 @@ export default function JourneyDetail() {
       </Section>
 
       <Section>
+        {Platform.OS !== 'web' ? (
+          <Row
+            icon="share-social"
+            iconColor={t.pink}
+            title={tr('Share as Story')}
+            subtitle={tr('A picture for Instagram Stories and other apps')}
+            onPress={() => router.push({ pathname: '/share', params: { kind: 'journey', id: j.id } })}
+          />
+        ) : null}
         {!j.addedToOdometer && odo > 0 ? (
           <Row
             icon="add-circle"

@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { AreaChart, BarChart, StackBar } from '@/components/charts';
 import { CarSwitcher } from '@/components/CarSwitcher';
+import { IssueRow } from '@/components/IssueRow';
 import { Button, Card, Chips, CircleButton, Empty, Row, Screen, Section, Segmented, Stat, StatGrid, T } from '@/components/ui';
 import { CATEGORY_META, fmt1, fmt2, fmtDate, fmtInt, fmtKm, fmtMoney, fmtMoney0 } from '@/lib/format';
 import { fuelRows, fuelSummary, monthlyTotals, odometerSeries, rowsOf } from '@/lib/stats';
@@ -11,13 +12,21 @@ import { useTheme } from '@/lib/theme';
 import { FillFuel, isDualFuel, PART_CATEGORIES, PartCategory } from '@/lib/types';
 import { getLocale, t as tr } from '@/lib/i18n';
 
-type Tab = 'mileage' | 'fuel' | 'parts';
+type Tab = 'mileage' | 'fuel' | 'parts' | 'todo';
+const ROUTE: Record<Tab, string> = { fuel: '/fuel', parts: '/part', mileage: '/mileage', todo: '/issue' };
 
 export default function Logs() {
   const t = useTheme();
   const { data, activeCar: car } = useStore();
-  const [tab, setTab] = useState<Tab>('fuel');
-  const add = () => router.push(`/${tab === 'parts' ? 'part' : tab}`);
+  // Other screens can open a tab directly, e.g. "See all" on the Garage's To do list.
+  const { tab: asked } = useLocalSearchParams<{ tab?: Tab }>();
+  const [tab, setTab] = useState<Tab>(asked ?? 'fuel');
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (asked) setTab(asked);
+  }
+  const add = () => router.push(ROUTE[tab]);
 
   return (
     <Screen title={tr('Logs')} right={car ? <CircleButton icon="add" onPress={add} /> : null}>
@@ -34,11 +43,13 @@ export default function Logs() {
               { label: tr('Fuel'), value: 'fuel' },
               { label: tr('Parts'), value: 'parts' },
               { label: tr('Mileage'), value: 'mileage' },
+              { label: tr('To do'), value: 'todo' },
             ]}
           />
           {tab === 'fuel' ? <FuelLog carId={car.id} dual={isDualFuel(car)} cur={data.settings.currency} /> : null}
           {tab === 'parts' ? <PartsLog carId={car.id} cur={data.settings.currency} /> : null}
           {tab === 'mileage' ? <MileageLog carId={car.id} color={t.tint} /> : null}
+          {tab === 'todo' ? <TodoLog carId={car.id} /> : null}
         </>
       )}
     </Screen>
@@ -154,6 +165,53 @@ function FuelLog({ carId, cur, dual }: { carId: string; cur: string; dual: boole
           />
         ))}
       </Section>
+    </>
+  );
+}
+
+function TodoLog({ carId }: { carId: string }) {
+  const t = useTheme();
+  const { issues } = useCarData(carId);
+  const [filter, setFilter] = useState<'all' | 'problem' | 'upgrade'>('all');
+  const shown = filter === 'all' ? issues : issues.filter((i) => i.kind === filter);
+  const open = shown.filter((i) => !i.closedAt);
+  const closed = shown.filter((i) => i.closedAt);
+
+  if (!issues.length)
+    return (
+      <Empty
+        icon="clipboard-outline"
+        title={tr('Nothing to do')}
+        message={tr('Note problems with the car, like a leak or overheating, and upgrades you’d like to do. Log the part when it’s done and the item closes.')}
+        action={<Button title={tr('Add Problem or Upgrade')} icon="add" onPress={() => router.push('/issue')} />}
+      />
+    );
+
+  return (
+    <>
+      <Segmented
+        style={{ marginHorizontal: 16, marginBottom: 20 }}
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { label: tr('All'), value: 'all' },
+          { label: tr('Problems'), value: 'problem' },
+          { label: tr('Upgrades'), value: 'upgrade' },
+        ]}
+      />
+      <Section header={tr('Open')}>
+        {open.map((i) => (
+          <IssueRow key={i.id} issue={i} />
+        ))}
+        <Row icon="add" iconColor={t.tint} title={filter === 'upgrade' ? tr('Add Upgrade') : filter === 'problem' ? tr('Add Problem') : tr('Add Problem or Upgrade')} onPress={() => router.push({ pathname: '/issue', params: filter === 'all' ? {} : { kind: filter } })} />
+      </Section>
+      {closed.length ? (
+        <Section header={tr('Closed')}>
+          {closed.map((i) => (
+            <IssueRow key={i.id} issue={i} />
+          ))}
+        </Section>
+      ) : null}
     </>
   );
 }

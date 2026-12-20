@@ -1,15 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { DateField } from '@/components/DateField';
+import { ReceiptScanner } from '@/components/ReceiptScanner';
 import { close, Field, NoteField, Row, Section, Segmented, Sheet, Toggle } from '@/components/ui';
 import { confirmDestructive } from '@/lib/confirm';
-import { fmtKm, num, todayISO } from '@/lib/format';
+import { fmtDate, fmtKm, fmtMoney, num, todayISO } from '@/lib/format';
 import { currentOdometer, odometerSeries } from '@/lib/stats';
 import { uid, useCarData, useStore } from '@/lib/store';
 import { t as tr } from '@/lib/i18n';
+import type { Receipt } from '@/lib/receipt';
+import { useTheme } from '@/lib/theme';
 import { FillFuel, isDualFuel } from '@/lib/types';
 
 export default function FuelForm() {
+  const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { data, activeCar, upsert, remove } = useStore();
   const existing = data.fuel.find((f) => f.id === id);
@@ -35,6 +40,8 @@ export default function FuelForm() {
   const [note, setNote] = useState(existing?.note ?? '');
   // Which of liters/price/total the user typed last two of; the third is computed.
   const [auto, setAuto] = useState<'total' | 'liters' | 'price'>('total');
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<Receipt>();
 
   if (!carId) return <Sheet title={tr('Fuel')}>{null}</Sheet>;
 
@@ -45,6 +52,16 @@ export default function FuelForm() {
     total: auto === 'total' && L && P ? (L * P).toFixed(2) : total,
     liters: auto === 'liters' && TT && P ? (TT / P).toFixed(2) : liters,
     price: auto === 'price' && TT && L ? (TT / L).toFixed(3) : price,
+  };
+
+  // The receipt's QR code has the date and the amount paid. With the price per litre (suggested
+  // from the last fill-up) or the litres already there, the third value is worked out.
+  const fromReceipt = (r: Receipt) => {
+    setScanning(false);
+    setScanned(r);
+    setDate(r.date);
+    setTotal(r.total.toFixed(2));
+    setAuto(L ? 'price' : 'liters');
   };
 
   const save = () => {
@@ -87,6 +104,24 @@ export default function FuelForm() {
           ]}
         />
       ) : null}
+      {Platform.OS !== 'web' && data.settings.receiptScan ? (
+        <Section
+          footer={
+            scanned
+              ? tr('Filled in the date and total from the receipt. Check the price per litre or enter the litres.')
+              : tr('Fills in the date and total from the QR code on a Bulgarian fiscal receipt.')
+          }
+        >
+          <Row
+            icon="qr-code"
+            iconColor={t.tint}
+            title={tr('Scan Receipt')}
+            value={scanned ? `${fmtMoney(scanned.total, cur)} · ${fmtDate(scanned.date)}` : undefined}
+            onPress={() => setScanning(true)}
+          />
+        </Section>
+      ) : null}
+      <ReceiptScanner visible={scanning} onClose={() => setScanning(false)} onScanned={fromReceipt} />
       <Section footer={odo ? tr('Last known odometer: {km}', { km: fmtKm(odo) }) : undefined}>
         <DateField value={date} onChange={setDate} />
         <Field label={tr('Odometer')} value={km} onChangeText={setKm} placeholder={odo ? String(odo) : '0'} keyboardType="number-pad" suffix={tr('km')} autoFocus={!existing} />

@@ -2,14 +2,14 @@
   "expo": {
     "name": "Odo",
     "slug": "odo",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.odoapp.tracker",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -23,8 +23,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.odoapp.tracker",
-      "version": "1.1.0",
-      "versionCode": 3
+      "version": "1.2.0",
+      "versionCode": 4
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -38,11 +38,19 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Odo records your route while a journey is running, even when the screen is off.",
+          "locationAlwaysAndWhenInUsePermission": "Odo records your route while a journey is running, even when the screen is off. If you turn on automatic drive detection, it also notices when you start driving.",
           "locationWhenInUsePermission": "Odo uses your location to record journeys.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Odo uses the camera to read the QR code on a fuel receipt. The picture is not saved or sent anywhere.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-font",
@@ -52,7 +60,8 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": false,
-            "enableShrinkResourcesInReleaseBuilds": false
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "buildArchs": ["armeabi-v7a", "arm64-v8a"]
           }
         }
       ],
@@ -64,7 +73,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#2481F0"
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "scheme": "odo",
     "experiments": {

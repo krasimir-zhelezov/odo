@@ -1,22 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AreaChart } from '@/components/charts';
 import { Documents } from '@/components/Documents';
 import { CarSwitcher } from '@/components/CarSwitcher';
+import { IssueRow } from '@/components/IssueRow';
 import { Button, Card, CircleButton, Empty, haptic, IconName, Row, Screen, Section, Stat, StatGrid, T } from '@/components/ui';
 import { CATEGORY_META, fmt1, fmtDate, fmtInt, fmtKm, fmtMoney, fmtMoney0 } from '@/lib/format';
 import { currentOdometer, fuelRows, fuelSummary, kmPerDay, odometerSeries, rowsOf, upcomingService } from '@/lib/stats';
 import { useCarData, useStore } from '@/lib/store';
-import { isDualFuel } from '@/lib/types';
+import { type Issue, isDualFuel } from '@/lib/types';
 import { useTheme } from '@/lib/theme';
 import { plural, t as tr } from '@/lib/i18n';
 
 export default function Garage() {
   const t = useTheme();
   const { data, activeCar: car } = useStore();
-  const { mileage, fuel, parts, journeys } = useCarData(car?.id);
+  const { mileage, fuel, parts, journeys, issues } = useCarData(car?.id);
   const cur = data.settings.currency;
 
   const series = useMemo(() => odometerSeries(mileage, fuel, parts), [mileage, fuel, parts]);
@@ -103,6 +104,8 @@ export default function Garage() {
         <Quick icon="navigate" color={t.green} label={tr('Drive')} onPress={() => router.push('/drive')} />
       </View>
 
+      <TodoSection open={issues.filter((i) => !i.closedAt)} />
+
       <Documents car={car} />
 
       {/* Mileage chart */}
@@ -169,6 +172,18 @@ export default function Garage() {
         </Section>
       ) : null}
 
+      {Platform.OS !== 'web' && (series.length > 1 || journeys.length || fuel.length) ? (
+        <Section>
+          <Row
+            icon="share-social"
+            iconColor={t.pink}
+            title={tr('Share Your Stats')}
+            subtitle={tr('A story picture of your month or year')}
+            onPress={() => router.push({ pathname: '/share', params: { kind: 'recap' } })}
+          />
+        </Section>
+      ) : null}
+
       {recent.length ? (
         <Section header={tr('Recent activity')} right={<Pressable onPress={() => router.push('/logs')}><T v="footnote" color={t.tint}>{tr('See all')}</T></Pressable>}>
           {recent.map((r) => (
@@ -205,3 +220,33 @@ const s = StyleSheet.create({
   quick: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 16 },
   quickIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** Open problems (most urgent first) and upgrades. */
+function TodoSection({ open }: { open: Issue[] }) {
+  const t = useTheme();
+  return (
+    <Section
+      header={tr('To do')}
+      right={
+        open.length > 3 ? (
+          <Pressable onPress={() => router.navigate({ pathname: '/logs', params: { tab: 'todo' } })}>
+            <T v="footnote" color={t.tint}>
+              {tr('See all')}
+            </T>
+          </Pressable>
+        ) : undefined
+      }
+    >
+      {open.slice(0, 3).map((i) => (
+        <IssueRow key={i.id} issue={i} />
+      ))}
+      <Row
+        icon="add"
+        iconColor={t.tint}
+        title={open.length ? tr('Add Problem or Upgrade') : tr('Add a problem or upgrade')}
+        subtitle={open.length ? undefined : tr('A leak, a warning light, or sports seats you want')}
+        onPress={() => router.push('/issue')}
+      />
+    </Section>
+  );
+}

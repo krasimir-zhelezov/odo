@@ -1,8 +1,10 @@
 import { exchangeCodeAsync, ResponseType, useAuthRequest } from 'expo-auth-session';
 import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Platform, Share, Switch, TextInput, View } from 'react-native';
 import { Button, Chips, Field, Row, Screen, Section, Segmented, T } from '@/components/ui';
+import { autoDriveSupported } from '@/lib/autodrive';
 import { confirmDestructive, notify } from '@/lib/confirm';
 import { demoData } from '@/lib/demo';
 import { fetchProfile, SPOTIFY_DISCOVERY, SPOTIFY_SCOPES, spotifyRedirectUri } from '@/lib/spotify';
@@ -26,6 +28,8 @@ export default function Settings() {
     plural(data.mileage.length, '{n} reading', '{n} readings'),
     plural(data.journeys.length, '{n} journey', '{n} journeys'),
   ].join(' · ');
+
+  const experimentalOn = [data.settings.autoDrive, data.settings.receiptScan].filter((on) => on === true).length;
 
   const exportData = async () => {
     const json = JSON.stringify(data, null, 2);
@@ -134,6 +138,18 @@ export default function Settings() {
           }}
         />
       </Section>
+
+      {autoDriveSupported ? (
+        <Section footer={tr('New features that are still being tried out. They may change or be removed.')}>
+          <Row
+            icon="flask"
+            iconColor={t.orange}
+            title={tr('Experimental Features')}
+            value={experimentalOn ? tr('{n} on', { n: experimentalOn }) : tr('Off')}
+            onPress={() => router.push('/experimental')}
+          />
+        </Section>
+      ) : null}
 
       <Section
         header={tr('About')}

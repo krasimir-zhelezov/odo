@@ -7,7 +7,7 @@ import { confirmDestructive } from '@/lib/confirm';
 import { CATEGORY_META, fmtKm, num, todayISO } from '@/lib/format';
 import { currentOdometer, odometerSeries } from '@/lib/stats';
 import { uid, useCarData, useStore } from '@/lib/store';
-import { PART_CATEGORIES, PartCategory } from '@/lib/types';
+import { type Issue, PART_CATEGORIES, PartCategory } from '@/lib/types';
 import { t as tr } from '@/lib/i18n';
 
 // Common suggestions per category, with a default service interval in km.
@@ -25,15 +25,18 @@ const PRESETS: Partial<Record<PartCategory, { name: string; interval?: number }[
 };
 
 export default function PartForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, issueId: issueParam } = useLocalSearchParams<{ id?: string; issueId?: string }>();
   const { data, activeCar, upsert, remove } = useStore();
   const existing = data.parts.find((p) => p.id === id);
-  const carId = existing?.carId ?? activeCar?.id;
-  const { mileage, fuel, parts } = useCarData(carId);
+  const fromIssue = !existing && issueParam ? (data.issues ?? []).find((i) => i.id === issueParam) : undefined;
+  const carId = existing?.carId ?? fromIssue?.carId ?? activeCar?.id;
+  const { mileage, fuel, parts, issues } = useCarData(carId);
   const odo = useMemo(() => currentOdometer(odometerSeries(mileage, fuel, parts)), [mileage, fuel, parts]);
   const cur = data.settings.currency;
 
-  const [category, setCategory] = useState<PartCategory>(existing?.category ?? 'Oil & Fluids');
+  const [category, setCategory] = useState<PartCategory>(existing?.category ?? fromIssue?.category ?? 'Oil & Fluids');
+  // The to-do item this part fixes; saving closes it.
+  const [issueId, setIssueId] = useState(existing?.issueId ?? fromIssue?.id ?? '');
   const [name, setName] = useState(existing?.name ?? '');
   const [date, setDate] = useState(existing?.date ?? todayISO());
   const [km, setKm] = useState(existing ? String(existing.km) : odo ? String(odo) : '');
@@ -45,9 +48,22 @@ export default function PartForm() {
 
   if (!carId) return <Sheet title={tr('Part')}>{null}</Sheet>;
 
+  // Open items, plus the one this part already closed.
+  const fixable = issues.filter((i) => !i.closedAt || i.id === existing?.issueId);
+
+  /** Give an item back its open state if this part was what closed it. */
+  const reopen = (iid: string | undefined, partId: string) => {
+    const i = issues.find((x) => x.id === iid);
+    if (i && i.partId === partId) upsert('issues', { ...i, closedAt: undefined, resolution: undefined, partId: undefined } as Issue);
+  };
+
   const save = () => {
+    const partId = existing?.id ?? uid();
+    if (existing?.issueId && existing.issueId !== issueId) reopen(existing.issueId, partId);
+    const fixes = issues.find((i) => i.id === issueId);
+    if (fixes) upsert('issues', { ...fixes, closedAt: date, resolution: 'done', partId });
     upsert('parts', {
-      id: existing?.id ?? uid(),
+      id: partId,
       carId,
       category,
       name: name.trim(),
@@ -58,6 +74,7 @@ export default function PartForm() {
       brand: brand.trim() || undefined,
       nextServiceKm: interval ? num(interval) : undefined,
       note: note.trim() || undefined,
+      issueId: fixes ? fixes.id : undefined,
     });
     close();
   };
@@ -97,6 +114,19 @@ export default function PartForm() {
       >
         <Field label={tr('Replace every')} value={interval} onChangeText={setIntervalKm} placeholder={tr('Optional')} keyboardType="number-pad" suffix={tr('km')} />
       </Section>
+      {fixable.length ? (
+        <Section header={tr('Fixes')} footer={tr('Saving closes this item in your to-do list.')}>
+          <View style={{ paddingVertical: 12 }}>
+            <Chips
+              options={['', ...fixable.map((i) => i.id)]}
+              value={issueId}
+              onChange={setIssueId}
+              labelFor={(v) => (v ? (fixable.find((i) => i.id === v)?.title ?? '') : tr('Nothing'))}
+              colorFor={(v) => (v ? CATEGORY_META[fixable.find((i) => i.id === v)?.category ?? 'Other'].color : '#8E8E93')}
+            />
+          </View>
+        </Section>
+      ) : null}
       <Section>
         <NoteField value={note} onChangeText={setNote} />
       </Section>
@@ -108,6 +138,7 @@ export default function PartForm() {
             onPress={async () => {
               if (await confirmDestructive(tr('Delete part?'), tr('This cannot be undone.'))) {
                 remove('parts', existing.id);
+                reopen(existing.issueId, existing.id);
                 close();
               }
             }}

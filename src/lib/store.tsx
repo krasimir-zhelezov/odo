@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { Car, Data, FuelEntry, Journey, MileageEntry, PartEntry, Reminder, Settings } from './types';
+import type { Car, Data, FuelEntry, Issue, Journey, MileageEntry, PartEntry, Reminder, Settings } from './types';
 
 // Everything lives on the device: AsyncStorage maps to native storage on iOS/Android
 // and to localStorage on the web. Nothing is sent to a server.
@@ -73,12 +73,13 @@ export const emptyData = (): Data => ({
   fuel: [],
   journeys: [],
   reminders: [],
+  issues: [],
   settings: { currency: '€' },
 });
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-type Collection = 'cars' | 'mileage' | 'parts' | 'fuel' | 'journeys' | 'reminders';
+type Collection = 'cars' | 'mileage' | 'parts' | 'fuel' | 'journeys' | 'reminders' | 'issues';
 type ItemOf<C extends Collection> = Data[C][number];
 
 interface Store {
@@ -145,6 +146,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         fuel: keep(d.fuel),
         journeys: keep(d.journeys),
         reminders: keep(d.reminders),
+        issues: keep(d.issues ?? []),
         settings: { ...d.settings, activeCarId: d.settings.activeCarId === id ? cars[0]?.id : d.settings.activeCarId },
       };
     });
@@ -176,6 +178,16 @@ export function useStore() {
   return s;
 }
 
+const URGENCY_RANK = { stop: 0, soon: 1, watch: 2 } as const;
+
+/** Open before closed; open problems by urgency, then upgrades; newest first within each. Closed: most recently closed first. */
+export function issueOrder(a: Issue, b: Issue) {
+  if (!a.closedAt !== !b.closedAt) return a.closedAt ? 1 : -1;
+  if (a.closedAt && b.closedAt) return b.closedAt.localeCompare(a.closedAt);
+  const rank = (i: Issue) => (i.kind === 'problem' ? URGENCY_RANK[i.urgency ?? 'watch'] : 3);
+  return rank(a) - rank(b) || b.date.localeCompare(a.date);
+}
+
 /** Entries for one car, newest first. */
 export function useCarData(carId?: string) {
   const { data } = useStore();
@@ -189,6 +201,7 @@ export function useCarData(carId?: string) {
       fuel: desc(byCar<FuelEntry>(data.fuel)),
       journeys: byCar<Journey>(data.journeys).sort((a, b) => b.startedAt - a.startedAt),
       reminders: byCar<Reminder>(data.reminders ?? []).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt)),
+      issues: byCar<Issue>(data.issues ?? []).sort(issueOrder),
     };
   }, [data, carId]);
 }

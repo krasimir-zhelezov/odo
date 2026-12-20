@@ -1,3 +1,47 @@
+# Odo 1.2.0
+
+A to-do list for problems and upgrades, sharing to Instagram Stories, maps you can move on Android, and two experimental features: automatic drive detection and fuel receipt scanning. For Android and iPhone.
+
+## New
+
+- **To do: problems and upgrades**: note a problem with the car (a leak, overheating, a warning light) or an upgrade you want (sports seats, new speakers), in the same categories as parts. Problems have an urgency: *Watch*, *Fix soon* or *Don't drive*; anything marked *Don't drive* shows in red at the top of the Garage. When it's done, tap **Fix with a part** and log the part: the item closes with a link to it. You can also pick the item when adding a part, or close it without a part (fixed, went away, or won't fix). The full list is under **Logs → To do**. The odometer reading is optional.
+- **Share to Instagram Stories**: open a journey and tap **Share as Story**, or tap **Share Your Stats** in the Garage for this month or this year. Odo makes a story-sized picture with the route and stats, and you share it to Instagram (choose Story), WhatsApp, Photos or any other app. The route is drawn without a map, and by default the first and last 300 m are cut off so the picture doesn't show where you live or work.
+- **Experimental Features**: a new screen in **Settings** for features that are still being tested. They are off until you turn them on, and they may change or be removed in a later version. Two to start with:
+  - **Automatic drive detection**: Odo records your drives without you pressing Start. When you next open the app it asks **Were you driving?** and shows the route, distance and time. Pick the car and save it, or tap **I wasn't driving** if you were on a bus, a train or in someone else's car. Odo can't tell those apart from a car, so nothing is saved until you choose.
+    - To save battery, GPS stays off while the phone stands still. It turns on only after you move about 200 m from where the phone last stood, and turns off again a few minutes after you stop. Walks and bike rides are ignored, and drives under 1 km are dropped.
+    - Needs location "Always" (Android: "Allow all the time"). On Android a notification shows while Odo checks for a drive.
+    - Pressing Start by hand works as before; detection pauses while you record a journey yourself.
+    - Detected journeys are marked "detected automatically", and the songs you played on Spotify are attached as usual.
+  - **Scan fuel receipts**: tap **Scan Receipt** when adding a fill-up and point the camera at the QR code at the bottom of a Bulgarian fiscal receipt. Odo fills in the date and the total. The QR code doesn't include the litres, so Odo works them out from the price per litre (suggested from your last fill-up), or you type them in.
+
+## Improved
+
+- **Maps you can move on Android**: journey maps and the heat map now pan, pinch to zoom and rotate, like on iPhone. They still use OpenStreetMap, with no Google account involved, and your routes are still drawn on the phone.
+- **Lines of categories and presets scroll to the one that's selected**, so a preset that picks a category further along no longer leaves it hidden off the edge.
+- **A journey's route breaks where you paused** on Android, instead of drawing a straight line across the stop.
+
+## Download
+
+| Platform | File | How to install |
+| --- | --- | --- |
+| Android | `Odo-1.2.0.apk` | Open it on your phone. It updates 1.1.0 and 1.0.x in place and keeps your data |
+| iPhone | `Odo-1.2.0.ipa` | Unsigned; install with AltStore or Sideloadly using your Apple ID. It updates earlier versions in place and keeps your data |
+
+The app asks for the camera only when you first scan a receipt, and for location "Always" only if you turn on drive detection.
+
+## Privacy
+
+No new connections. Share pictures are made on the phone and only leave it when you share them. The receipt scan reads the QR code on the phone; the camera picture isn't saved or sent anywhere. Detected drives are worked out and stored on your device, like journeys you record yourself, and a drive you discard is deleted.
+
+## Checksum (SHA-256)
+
+```
+3d464f2d5abb857fe446667140a0fc86c548e14c81cc4fffacf6a320bce1584e  Odo-1.2.0.apk
+5b0d8d945a803599c1024eeb8c5ff43eade7babf9eb871977be9c53a2f3f1ce0  Odo-1.2.0.ipa
+```
+
+---
+
 # Odo 1.1.0
 
 Pause a journey at a stop, a heat map of the roads you drive, separate LPG and petrol fill-ups, a fire extinguisher reminder, new part categories and an update check. For Android and iPhone.

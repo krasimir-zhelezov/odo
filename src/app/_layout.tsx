@@ -1,10 +1,11 @@
-import '@/lib/tracker'; // registers the background location task at startup
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
-import { ActivityIndicator, Appearance, Platform, View } from 'react-native';
+import { ActivityIndicator, Appearance, AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+// Importing tracker and autodrive also registers their background location tasks at startup.
+import { syncAutoDrive } from '@/lib/autodrive';
 import { resolveLang, setLang } from '@/lib/i18n';
 import { StoreProvider, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -28,6 +29,18 @@ function Root() {
   useEffect(() => {
     restoreActive();
   }, []);
+
+  // Keep drive detection in step with the setting, and repair it each time the app comes back.
+  const autoDrive = ready ? data.settings.autoDrive === true : undefined;
+  useEffect(() => {
+    if (autoDrive === undefined) return;
+    syncAutoDrive(autoDrive).catch(() => {});
+    if (!autoDrive) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') syncAutoDrive(true).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [autoDrive]);
 
   const updateCheck = ready && data.settings.updateCheck !== false;
   useEffect(() => {
@@ -69,11 +82,15 @@ function Root() {
         <Stack.Screen name="car" options={sheet} />
         <Stack.Screen name="mileage" options={sheet} />
         <Stack.Screen name="part" options={sheet} />
+        <Stack.Screen name="issue" options={sheet} />
         <Stack.Screen name="fuel" options={sheet} />
         <Stack.Screen name="reminder" options={sheet} />
         <Stack.Screen name="check" options={{ presentation: Platform.OS === 'ios' ? 'fullScreenModal' : 'card' }} />
         <Stack.Screen name="journey/[id]" options={sheet} />
         <Stack.Screen name="heatmap" options={sheet} />
+        <Stack.Screen name="experimental" options={sheet} />
+        <Stack.Screen name="share" options={sheet} />
+        <Stack.Screen name="detected" options={{ ...sheet, gestureEnabled: false }} />
         <Stack.Screen name="spotify-auth" />
       </Stack>
     </>

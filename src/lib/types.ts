@@ -37,6 +37,35 @@ export interface PartEntry {
   brand?: string;
   note?: string;
   nextServiceKm?: number; // interval in km, e.g. 15000 for oil
+  /** The to-do item (problem or upgrade) this part fixed or completed. */
+  issueId?: string;
+}
+
+/** A problem with the car (a leak, overheating) or an upgrade you want to do (sports seats). */
+export type IssueKind = 'problem' | 'upgrade';
+/** How bad a problem is: keep an eye on it, fix it soon, or don't drive until it's fixed. */
+export type IssueUrgency = 'watch' | 'soon' | 'stop';
+/** How an item was closed: done or fixed, a problem that went away, or decided against. */
+export type IssueResolution = 'done' | 'gone' | 'dropped';
+
+export interface Issue {
+  id: string;
+  carId: string;
+  kind: IssueKind;
+  title: string;
+  category: PartCategory;
+  /** Problems only. */
+  urgency?: IssueUrgency;
+  /** When it was noticed or added (ISO date). */
+  date: string;
+  /** Odometer then, if you know it. */
+  km?: number;
+  note?: string;
+  /** Set when closed (ISO date). */
+  closedAt?: string;
+  resolution?: IssueResolution;
+  /** The part entry that fixed it, if any. */
+  partId?: string;
 }
 
 /** What went into the tank. Only LPG cars choose: they also fill petrol, in a separate tank. */
@@ -93,6 +122,8 @@ export interface Journey {
   pausedMs?: number;
   tracks?: PlayedTrack[];
   addedToOdometer?: boolean;
+  /** Found by automatic drive detection and confirmed by the user, rather than started by hand. */
+  auto?: true;
 }
 
 export type ReminderKind = 'inspection' | 'insurance' | 'vignette' | 'casco' | 'tax' | 'extinguisher' | 'custom';
@@ -130,6 +161,10 @@ export interface Settings {
   spotify?: SpotifyAuth;
   /** Look for a new Odo release on GitHub at launch (default on). */
   updateCheck?: boolean;
+  /** Notice drives without pressing Start, and ask about them when the app opens (default off). */
+  autoDrive?: boolean;
+  /** Experimental: a Scan Receipt button on the fuel form (default off). */
+  receiptScan?: boolean;
 }
 
 export interface Data {
@@ -140,6 +175,8 @@ export interface Data {
   fuel: FuelEntry[];
   journeys: Journey[];
   reminders: Reminder[];
+  /** Problems and upgrades. Missing in data saved before 1.2.0. */
+  issues: Issue[];
   settings: Settings;
 }
 

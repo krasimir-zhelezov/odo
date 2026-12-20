@@ -5,7 +5,7 @@ import { t as tr } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { RouteMapProps, speedColor, thin } from './route';
 
-/** Native map (Apple Maps on iOS, Google Maps on Android) with a speed-colored route. */
+/** iOS: Apple Maps with a speed-colored route. Android uses MapLibre (RouteMap.android.tsx). */
 export function RouteMap({ points, height = 260, live, maxKmh }: RouteMapProps) {
   const t = useTheme();
   const ref = useRef<MapView>(null);

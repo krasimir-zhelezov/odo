@@ -12,7 +12,7 @@ export interface HeatMapProps {
 
 const TILE_HEADERS = { 'User-Agent': 'Odo/1.1 (personal car tracker app)' };
 
-// Android and web: OpenStreetMap tiles + an SVG overlay (Google Maps on Android needs an API key).
+// Web: OpenStreetMap tiles + an SVG overlay. iOS and Android have their own interactive maps.
 // Only map images are downloaded; your routes never leave the device.
 export function HeatMap({ heat, height = 420 }: HeatMapProps) {
   const t = useTheme();

@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { pauseAutoDrive, resumeAutoDrive } from './autodrive';
 import { haversineKm, journeyStats } from './stats';
 import type { Journey, TrackPoint } from './types';
 import { t } from './i18n';
@@ -199,6 +200,7 @@ export async function startJourney(carId: string): Promise<{ mode: ActiveJourney
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') throw new Error('Location permission is needed to record a journey.');
 
+  await pauseAutoDrive();
   let mode: ActiveJourney['mode'] = 'foreground';
   active = { carId, startedAt: Date.now(), points: [], mode };
 
@@ -238,6 +240,7 @@ export async function stopJourney(): Promise<Journey | null> {
   active = null;
   await AsyncStorage.removeItem(KEY);
   emit();
+  resumeAutoDrive(j.points[j.points.length - 1]).catch(() => {});
   return {
     id: j.startedAt.toString(36),
     carId: j.carId,
